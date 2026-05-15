@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KAJのTODO</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', sans-serif; background: #f5f5f0; min-height: 100vh; }
+  .app { padding: 16px; max-width: 480px; margin: 0 auto; }
+  .header { text-align: center; padding: 20px 0 18px; }
+  .header h1 { font-size: 22px; font-weight: 600; color: #1a1a1a; }
+  .header p { font-size: 13px; color: #888; margin-top: 4px; }
+
+  .cal-card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .cal-nav button { background: #f0f0ea; border: none; cursor: pointer; color: #444; font-size: 20px; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .cal-nav button:hover { background: #e5e5de; }
+  .cal-nav span { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal-dow { font-size: 11px; color: #aaa; text-align: center; padding: 4px 0; font-weight: 500; }
+  .cal-day { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; font-size: 14px; color: #1a1a1a; position: relative; transition: background 0.1s; }
+  .cal-day:hover { background: #f0f0ea; }
+  .cal-day.other-month { color: #ccc; }
+  .cal-day.today { background: #e8f0fb; color: #1a56c4; font-weight: 600; }
+  .cal-day.selected { background: #1a56c4; color: #fff; font-weight: 600; }
+  .dot { width: 4px; height: 4px; border-radius: 50%; background: #22a06b; position: absolute; bottom: 3px; }
+  .cal-day.selected .dot { background: #fff; }
+
+  .tab-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .tab-btn { padding: 11px; border-radius: 12px; border: 1.5px solid #e0e0d8; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #fff; color: #444; font-weight: 500; transition: all 0.1s; }
+  .tab-btn:hover { background: #f5f5f0; }
+  .tab-btn.active { background: #1a56c4; color: #fff; border-color: #1a56c4; }
+
+  .section-card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+  .sec-title { font-size: 15px; font-weight: 600; color: #1a1a1a; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .date-lbl { font-size: 13px; color: #888; text-align: center; margin-bottom: 12px; }
+
+  .task-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0f0ea; }
+  .task-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .task-cb { width: 22px; height: 22px; border: 2px solid #ccc; border-radius: 6px; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; transition: all 0.12s; }
+  .task-cb.checked { background: #22a06b; border-color: #22a06b; color: #fff; }
+  .task-info { flex: 1; }
+  .task-name { font-size: 14px; color: #1a1a1a; line-height: 1.4; }
+  .task-badge { font-size: 11px; padding: 2px 7px; border-radius: 20px; display: inline-block; margin-top: 3px; font-weight: 500; }
+  .badge-daily { background: #e8f0fb; color: #1a56c4; }
+  .badge-cycle { background: #e6f4ee; color: #0d7a4e; }
+  .shift-btn { font-size: 11px; padding: 5px 9px; border: 1.5px solid #e09a00; border-radius: 8px; background: #fff8e6; color: #7a5500; cursor: pointer; white-space: nowrap; flex-shrink: 0; font-weight: 500; }
+  .shift-btn:hover { background: #ffedb3; }
+  .shift-note { font-size: 12px; color: #7a5500; background: #fff8e6; border: 1px solid #f0c040; border-radius: 10px; padding: 9px 12px; margin-top: 10px; display: none; }
+  .shift-note.visible { display: block; }
+
+  .confirm-box { background: #f8f8f4; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .confirm-title { font-size: 13px; color: #888; margin-bottom: 10px; font-weight: 500; }
+  .confirm-row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #1a1a1a; padding: 6px 0; border-bottom: 1px solid #eeeee8; }
+  .confirm-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .c-done { color: #0d7a4e; }
+  .prog-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .prog-bar { flex: 1; height: 7px; background: #e8e8e0; border-radius: 4px; overflow: hidden; }
+  .prog-fill { height: 100%; background: #22a06b; border-radius: 4px; transition: width 0.3s; }
+  .prog-lbl { font-size: 13px; color: #888; min-width: 38px; text-align: right; font-weight: 500; }
+
+  .empty { font-size: 13px; color: #aaa; text-align: center; padding: 16px 0; }
+  .loading { font-size: 13px; color: #aaa; text-align: center; padding: 20px 0; }
+
+  .check-icon::before { content: '✓'; }
+  .circle-icon::before { content: '○'; color: #ccc; }
+  .check-circle::before { content: '✓'; color: #22a06b; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>📋 KAJのTODO</h1>
+    <p>日付を選ぶと今日のタスクが自動で入ります</p>
+  </div>
+
+  <div class="cal-card">
+    <div class="cal-nav">
+      <button id="prevM">&#8249;</button>
+      <span id="monthLbl"></span>
+      <button id="nextM">&#8250;</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+
+  <div class="tab-row" id="tabRow" style="display:none;">
+    <button class="tab-btn active" id="tabEdit">✏️ 変更・作成</button>
+    <button class="tab-btn" id="tabConfirm">✅ 確認</button>
+  </div>
+
+  <div class="section-card" id="editSec">
+    <div class="sec-title">📝 今日のタスク</div>
+    <div class="date-lbl" id="editDateLbl"></div>
+    <div id="taskList"><div class="loading">日付を選んでください</div></div>
+    <div class="shift-note" id="shiftNote">🔄 お風呂のサイクルを1日ずらしました。次回は翌々日になります。</div>
+  </div>
+
+  <div class="section-card" id="confirmSec" style="display:none;">
+    <div class="sec-title">✅ 確認</div>
+    <div class="date-lbl" id="confirmDateLbl"></div>
+    <div class="confirm-box" id="confirmList"></div>
+    <div class="prog-row">
+      <span style="font-size:13px;color:#888;">達成率</span>
+      <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+      <span class="prog-lbl" id="progLbl">0%</span>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBGmmJ4UK-Z_3YoKx4M1CtqsOJ6kTD7fMw",
+  authDomain: "kaj-todo-a1ace.firebaseapp.com",
+  databaseURL: "https://kaj-todo-a1ace-default-rtdb.firebaseio.com",
+  projectId: "kaj-todo-a1ace",
+  storageBucket: "kaj-todo-a1ace.firebasestorage.app",
+  messagingSenderId: "191646425760",
+  appId: "1:191646425760:web:478a6d2773002b52f01fc5"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const DAYS = ['日','月','火','水','木','金','土'];
+const DAILY_TASKS = [
+  {id:'water', name:'神様のお水を変える', type:'daily'},
+  {id:'paper', name:'紙ごみの処理', type:'daily'},
+];
+const BATH = {id:'bath', name:'お風呂の準備', type:'cycle'};
+
+let cur = new Date(); cur.setDate(1);
+let selDate = null;
+let activeTab = 'edit';
+let unsubscribe = null;
+
+function toKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function fmtDate(d) { return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${DAYS[d.getDay()]}）`; }
+
+async function getBathShift() {
+  const snap = await get(ref(db, 'bathShift'));
+  return snap.exists() ? snap.val() : 0;
+}
+async function setBathShift(v) {
+  await set(ref(db, 'bathShift'), v);
+}
+
+async function isBathDay(date) {
+  const origin = new Date(2026, 4, 15);
+  const shift = await getBathShift();
+  const diff = Math.floor((date - origin) / (1000*60*60*24));
+  return ((diff - shift) % 2 + 2) % 2 === 0;
+}
+
+async function getTasksForDate(date) {
+  const key = toKey(date);
+  const snap = await get(ref(db, 'tasks/' + key));
+  if (snap.exists()) return snap.val();
+  const tasks = DAILY_TASKS.map(t => ({...t, done: false}));
+  if (await isBathDay(date)) tasks.push({...BATH, done: false});
+  return tasks;
+}
+
+async function saveTasksForDate(date, tasks) {
+  const key = toKey(date);
+  await set(ref(db, 'tasks/' + key), tasks);
+}
+
+function renderCalendar() {
+  const y = cur.getFullYear(), m = cur.getMonth();
+  document.getElementById('monthLbl').textContent = `${y}年${m+1}月`;
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  DAYS.forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'cal-dow'; el.textContent = d; grid.appendChild(el);
+  });
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m+1, 0).getDate();
+  const today = new Date();
+  for (let i = 0; i < first; i++) {
+    const prev = new Date(y, m, -first+i+1);
+    const el = document.createElement('div');
+    el.className = 'cal-day other-month'; el.textContent = prev.getDate(); grid.appendChild(el);
+  }
+  for (let d = 1; d <= days; d++) {
+    const date = new Date(y, m, d);
+    const el = document.createElement('div'); el.className = 'cal-day'; el.textContent = d;
+    if (today.getFullYear()===y && today.getMonth()===m && today.getDate()===d) el.classList.add('today');
+    if (selDate && toKey(selDate)===toKey(date)) el.classList.add('selected');
+    const key = toKey(date);
+    get(ref(db, 'tasks/' + key)).then(snap => {
+      if (snap.exists() && snap.val().some(t => t.done)) {
+        const dot = document.createElement('div'); dot.className = 'dot'; el.appendChild(dot);
+      }
+    });
+    el.addEventListener('click', () => selectDate(new Date(y, m, d)));
+    grid.appendChild(el);
+  }
+}
+
+function selectDate(date) {
+  selDate = date;
+  document.getElementById('tabRow').style.display = 'grid';
+  switchTab(activeTab);
+  renderCalendar();
+}
+
+window.switchTab = function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tabEdit').classList.toggle('active', tab==='edit');
+  document.getElementById('tabConfirm').classList.toggle('active', tab==='confirm');
+  document.getElementById('editSec').style.display = tab==='edit' ? 'block' : 'none';
+  document.getElementById('confirmSec').style.display = tab==='confirm' ? 'block' : 'none';
+  if (!selDate) return;
+  if (tab === 'edit') renderEdit();
+  else renderConfirm();
+}
+
+async function renderEdit() {
+  document.getElementById('editDateLbl').textContent = fmtDate(selDate);
+  document.getElementById('taskList').innerHTML = '<div class="loading">読み込み中...</div>';
+
+  if (unsubscribe) unsubscribe();
+  const key = toKey(selDate);
+
+  // リアルタイム監視
+  unsubscribe = onValue(ref(db, 'tasks/' + key), async (snap) => {
+    let tasks;
+    if (snap.exists()) {
+      tasks = snap.val();
+    } else {
+      tasks = DAILY_TASKS.map(t => ({...t, done: false}));
+      if (await isBathDay(selDate)) tasks.push({...BATH, done: false});
+    }
+    const hasBath = tasks.some(t => t.id === 'bath');
+    const list = document.getElementById('taskList');
+    list.innerHTML = tasks.map((t, i) => `
+      <div class="task-row">
+        <div class="task-cb${t.done ? ' checked' : ''}" onclick="window.toggleTask(${i})">
+          ${t.done ? '<span class="check-icon"></span>' : ''}
+        </div>
+        <div class="task-info">
+          <div class="task-name">${escH(t.name)}</div>
+          <span class="task-badge ${t.type==='daily'?'badge-daily':'badge-cycle'}">${t.type==='daily'?'毎日':'2日に1回'}</span>
+        </div>
+        ${t.id==='bath' ? `<button class="shift-btn" onclick="window.shiftBath()">🔄 サイクルをずらす</button>` : ''}
+      </div>
+    `).join('');
+    if (!hasBath) {
+      let next = new Date(selDate); next.setDate(next.getDate()+1);
+      const shift = await getBathShift();
+      const origin = new Date(2026, 4, 15);
+      while (true) {
+        const diff = Math.floor((next - origin)/(1000*60*60*24));
+        if (((diff - shift) % 2 + 2) % 2 === 0) break;
+        next.setDate(next.getDate()+1);
+      }
+      list.innerHTML += `<div style="font-size:12px;color:#aaa;padding:8px 0 0;">🛁 お風呂は今日お休み（次回: ${next.getMonth()+1}/${next.getDate()}）</div>`;
+    }
+    document.getElementById('shiftNote').classList.remove('visible');
+  });
+}
+
+async function renderConfirm() {
+  document.getElementById('confirmDateLbl').textContent = fmtDate(selDate);
+  const tasks = await getTasksForDate(selDate);
+  const el = document.getElementById('confirmList');
+  if (!tasks || tasks.length === 0) {
+    el.innerHTML = '<div class="empty">タスクがありません</div>';
+    updateProg(0, 0); return;
+  }
+  el.innerHTML = `<div class="confirm-title">KAJさんの${fmtDate(selDate)}のTODO</div>` +
+    tasks.map(t => `
+      <div class="confirm-row">
+        <span class="${t.done ? 'check-circle' : 'circle-icon'}"></span>
+        <span style="color:${t.done ? '#0d7a4e' : '#1a1a1a'};">${escH(t.name)}</span>
+        <span class="task-badge ${t.type==='daily'?'badge-daily':'badge-cycle'}" style="margin-left:auto;">${t.type==='daily'?'毎日':'2日に1回'}</span>
+      </div>
+    `).join('');
+  updateProg(tasks.filter(t => t.done).length, tasks.length);
+
+  // 親もリアルタイムで見られるよう監視
+  onValue(ref(db, 'tasks/' + toKey(selDate)), (snap) => {
+    if (!snap.exists()) return;
+    const t2 = snap.val();
+    el.innerHTML = `<div class="confirm-title">KAJさんの${fmtDate(selDate)}のTODO</div>` +
+      t2.map(t => `
+        <div class="confirm-row">
+          <span class="${t.done ? 'check-circle' : 'circle-icon'}"></span>
+          <span style="color:${t.done ? '#0d7a4e' : '#1a1a1a'};">${escH(t.name)}</span>
+          <span class="task-badge ${t.type==='daily'?'badge-daily':'badge-cycle'}" style="margin-left:auto;">${t.type==='daily'?'毎日':'2日に1回'}</span>
+        </div>
+      `).join('');
+    updateProg(t2.filter(t => t.done).length, t2.length);
+  });
+}
+
+function updateProg(done, total) {
+  const pct = total > 0 ? Math.round(done/total*100) : 0;
+  document.getElementById('progFill').style.width = pct + '%';
+  document.getElementById('progLbl').textContent = pct + '%';
+}
+
+window.toggleTask = async function(i) {
+  if (!selDate) return;
+  const tasks = await getTasksForDate(selDate);
+  tasks[i].done = !tasks[i].done;
+  await saveTasksForDate(selDate, tasks);
+};
+
+window.shiftBath = async function() {
+  const shift = await getBathShift();
+  await setBathShift(shift + 1);
+  const key = toKey(selDate);
+  const snap = await get(ref(db, 'tasks/' + key));
+  if (snap.exists()) {
+    const tasks = snap.val().filter(t => t.id !== 'bath');
+    await set(ref(db, 'tasks/' + key), tasks);
+  } else {
+    const tasks = DAILY_TASKS.map(t => ({...t, done: false}));
+    await saveTasksForDate(selDate, tasks);
+  }
+  document.getElementById('shiftNote').classList.add('visible');
+  renderCalendar();
+};
+
+function escH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.getElementById('prevM').addEventListener('click', () => { cur.setMonth(cur.getMonth()-1); renderCalendar(); });
+document.getElementById('nextM').addEventListener('click', () => { cur.setMonth(cur.getMonth()+1); renderCalendar(); });
+document.getElementById('tabEdit').addEventListener('click', () => window.switchTab('edit'));
+document.getElementById('tabConfirm').addEventListener('click', () => window.switchTab('confirm'));
+
+renderCalendar();
+selectDate(new Date());
+</script>
+</body>
+</html>
